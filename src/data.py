@@ -7,7 +7,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import make_pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler, OneHotEncoder, OrdinalEncoder, FunctionTransformer
-from src.config import SPLIT_SEED, TEST_SIZE
+from src.config import split_seed, test_size
 
 
 def clean_column_names(df):
@@ -116,15 +116,10 @@ def feature_types(X):
     return numeric_cols, categorical_cols
 
 
-# Train/test split
-def split(X, y, seed=SPLIT_SEED):
-    return train_test_split(
-        X,
-        y,
-        test_size=TEST_SIZE,
-        stratify=y,
-        random_state=seed,
-    )
+# Create a stratified training/test split using the shared configuration
+def split(X, y, seed=split_seed):
+    return train_test_split(X, y, test_size=test_size,
+                            stratify=y, random_state=seed)
 
 # Preprocessing
 # Skewed columns the EDA says to log-transform (only models using mode="impute": logistic regression, neural network)
@@ -140,63 +135,48 @@ def make_preprocessor(X_train, mode):
     numeric_cols, categorical_cols = feature_types(X_train)
 
     if mode == "impute":
-        # logistic regression and neural network: fill in, log-transform skewed columns,
-        # scale, one-hot encode; "was missing" indicators keep the missingness signal (EDA)
+        # Logistic regression and neural network: impute, log-transform
+        # skewed columns, standardize, and preserve missingness information
         log_cols = [c for c in numeric_cols if c in LOG_COLUMNS]
         other_cols = [c for c in numeric_cols if c not in LOG_COLUMNS]
+
         return ColumnTransformer([
             ("log", make_pipeline(FunctionTransformer(_safe_log1p, feature_names_out="one-to-one"),
-                                  SimpleImputer(strategy="median", add_indicator=True), StandardScaler()), log_cols),
-            ("numeric", make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler()), other_cols),
+                                  SimpleImputer(strategy="median", add_indicator=True),
+                                  StandardScaler()), log_cols),
+            ("numeric", make_pipeline(SimpleImputer(strategy="median", add_indicator=True),
+                                      StandardScaler()), other_cols),
             ("categorical", make_pipeline(SimpleImputer(strategy="constant", fill_value="Missing"),
                                           OneHotEncoder(handle_unknown="ignore")), categorical_cols),
         ])
 
     elif mode == "forest":
+        # Random forest: impute missing values and one-hot encode categories
+        # No standardization or log transformation is needed
         return ColumnTransformer([
-            (
-                "numeric",
-                SimpleImputer(
-                    strategy="median",
-                    add_indicator=True
-                ),
-                numeric_cols
-            ),
-            (
-                "categorical",
-                make_pipeline(
-                    SimpleImputer(
-                        strategy="constant",
-                        fill_value="Missing"
-                    ),
-                    OneHotEncoder(
-                        handle_unknown="ignore"
-                    )
-                ),
-                categorical_cols
-            ),
+            ("numeric", SimpleImputer(strategy="median", add_indicator=True), numeric_cols),
+            ("categorical", make_pipeline(SimpleImputer(strategy="constant", fill_value="Missing"),
+                                          OneHotEncoder(handle_unknown="ignore")), categorical_cols),
         ])
 
     elif mode == "native":
-        # XGBoost: leave missing values as NaN so it uses its learned default directions
+        # XGBoost: preserve missing values to use learned default directions
         numeric_steps = "passthrough"
         categorical_steps = OrdinalEncoder(handle_unknown="use_encoded_value",
                                            unknown_value=np.nan,
                                            encoded_missing_value=np.nan)
+
     elif mode == "impute_ordinal":
-        # XGBoost, blanks filled in first: same ordinal encoding as "native",
-        # so filling in the blanks is the only difference
+        # XGBoost with imputation: retain ordinal encoding so that
+        # imputation is the primary difference between the two pipelines
         numeric_steps = SimpleImputer(strategy="median")
         categorical_steps = make_pipeline(SimpleImputer(strategy="most_frequent"),
                                           OrdinalEncoder(handle_unknown="use_encoded_value",
                                                          unknown_value=np.nan))
-    else:
-        raise ValueError(
-    "mode must be 'impute', 'forest', "
-    "'native' or 'impute_ordinal'"
-)
 
-    # ColumnTransformer applies different steps to different columns
+    else:
+        raise ValueError("mode must be 'impute', 'forest', 'native' or 'impute_ordinal'")
+
     return ColumnTransformer([
         ("numeric", numeric_steps, numeric_cols),
         ("categorical", categorical_steps, categorical_cols),

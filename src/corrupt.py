@@ -97,23 +97,41 @@ def flip_labels(y: pd.Series, rate: float, rng: np.random.Generator,
 # to a random `rate` fraction of the present values. The noise standard deviation
 # is noise_scale times that column's standard deviation, so columns measured in
 # different units get comparable amounts of noise. Text columns are left alone.
+
+# Introduce inaccurate numerical measurements using Gaussian noise.
+# Use training feature standard deviations for consistent noise scaling
+# across the training and validation partitions.
 def perturb_features(X: pd.DataFrame, rate: float, rng: np.random.Generator,
-                     noise_scale: float = 1.0) -> pd.DataFrame:
+                     noise_scale: float = 1.0,
+                     feature_scales: pd.Series | None = None) -> pd.DataFrame:
     _check_rate(rate)
-    if noise_scale < 0:
-        raise ValueError(f"noise_scale must be non-negative, got {noise_scale}")
+
+    if not np.isfinite(noise_scale) or noise_scale < 0:
+        raise ValueError("noise_scale must be finite and non-negative")
+
     X = X.copy()
+
+    if rate == 0 or noise_scale == 0:
+        return X
+
     numeric_cols = X.select_dtypes(include="number").columns
+
+    if feature_scales is None:
+        feature_scales = X[numeric_cols].std()
 
     for col in numeric_cols:
         observed = np.flatnonzero(X[col].notna().to_numpy())
         num_noisy = int(round(rate * len(observed)))
-        std = X[col].std()
+        std = feature_scales[col]
+
         if num_noisy == 0 or not np.isfinite(std) or std == 0:
             continue
+
         rows = rng.choice(observed, size=num_noisy, replace=False)
-        # Integer columns become float once noise is added
+
+        # Convert integer columns to float before adding Gaussian noise
         X[col] = X[col].astype(float)
         noise = rng.normal(0.0, noise_scale * std, size=num_noisy)
         X.iloc[rows, X.columns.get_loc(col)] += noise
+
     return X
