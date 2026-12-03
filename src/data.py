@@ -151,6 +151,32 @@ def make_preprocessor(X_train, mode):
             ("categorical", make_pipeline(SimpleImputer(strategy="constant", fill_value="Missing"),
                                           OneHotEncoder(handle_unknown="ignore")), categorical_cols),
         ])
+
+    elif mode == "forest":
+        return ColumnTransformer([
+            (
+                "numeric",
+                SimpleImputer(
+                    strategy="median",
+                    add_indicator=True
+                ),
+                numeric_cols
+            ),
+            (
+                "categorical",
+                make_pipeline(
+                    SimpleImputer(
+                        strategy="constant",
+                        fill_value="Missing"
+                    ),
+                    OneHotEncoder(
+                        handle_unknown="ignore"
+                    )
+                ),
+                categorical_cols
+            ),
+        ])
+
     elif mode == "native":
         # XGBoost: leave missing values as NaN so it uses its learned default directions
         numeric_steps = "passthrough"
@@ -165,7 +191,10 @@ def make_preprocessor(X_train, mode):
                                           OrdinalEncoder(handle_unknown="use_encoded_value",
                                                          unknown_value=np.nan))
     else:
-        raise ValueError("mode must be 'impute', 'native' or 'impute_ordinal'")
+        raise ValueError(
+    "mode must be 'impute', 'forest', "
+    "'native' or 'impute_ordinal'"
+)
 
     # ColumnTransformer applies different steps to different columns
     return ColumnTransformer([
