@@ -7,6 +7,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import make_pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler, OneHotEncoder, OrdinalEncoder, FunctionTransformer
+from src.config import SPLIT_SEED, TEST_SIZE
 
 
 def clean_column_names(df):
@@ -116,11 +117,14 @@ def feature_types(X):
 
 
 # Train/test split
-def split(X, y, seed=42):
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, stratify=y, random_state=seed)
-    return X_train, X_test, y_train, y_test
-
+def split(X, y, seed=SPLIT_SEED):
+    return train_test_split(
+        X,
+        y,
+        test_size=TEST_SIZE,
+        stratify=y,
+        random_state=seed,
+    )
 
 # Preprocessing
 # Skewed columns the EDA says to log-transform (only models using mode="impute": logistic regression, neural network)
