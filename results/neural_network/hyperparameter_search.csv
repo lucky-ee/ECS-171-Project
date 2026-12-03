@@ -1,0 +1,3 @@
+dataset,best_cv_average_precision,best_params
+adult,0.7723268230078861,"{""learning_rate_init"": 0.05, ""hidden_layer_sizes"": [32], ""batch_size"": 256, ""alpha"": 0.01}"
+ai4i,0.7809645323425726,"{""learning_rate_init"": 0.01, ""hidden_layer_sizes"": [64, 32, 16], ""batch_size"": 64, ""alpha"": 0.001}"
