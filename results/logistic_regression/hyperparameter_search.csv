@@ -1,3 +1,3 @@
 dataset,best_cv_average_precision,best_params
-adult,0.7401251405046143,"{""class_weight"": null, ""C"": 0.1}"
-ai4i,0.4107271260349375,"{""class_weight"": null, ""C"": 1}"
+adult,0.7386107148324821,"{""class_weight"": null, ""alpha"": 0.001}"
+ai4i,0.4104019787471699,"{""class_weight"": null, ""alpha"": 0.01}"
